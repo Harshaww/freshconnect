@@ -1,0 +1,112 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  FARMER
+  CUSTOMER
+  DELIVERY_PARTNER
+}
+
+enum OrderStatus {
+  PLACED
+  CONFIRMED
+  PICKED_UP
+  DELIVERED
+  CANCELLED
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  phone     String
+  role      Role
+  location  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  crops             Crop[]
+  orders            Order[]
+  deliveries        Order[]  @relation("DeliveryPartner")
+
+  @@map("users")
+}
+
+model Crop {
+  id               String   @id @default(uuid())
+  cropName         String
+  quantityAvailable Float
+  pricePerUnit     Float
+  unit             String   @default("kg")
+  harvestDate      DateTime
+  location         String
+  description      String?
+  imageUrl         String?
+  isAvailable      Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  // Relations
+  farmerId         String
+  farmer           User     @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+  orderItems       OrderItem[]
+
+  @@index([farmerId])
+  @@index([isAvailable])
+  @@map("crops")
+}
+
+model Order {
+  id             String      @id @default(uuid())
+  orderNumber    String      @unique
+  status         OrderStatus @default(PLACED)
+  totalAmount    Float
+  deliveryAddress String
+  notes          String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  // Relations
+  customerId     String
+  customer       User        @relation(fields: [customerId], references: [id])
+  
+  deliveryPartnerId String?
+  deliveryPartner   User?    @relation("DeliveryPartner", fields: [deliveryPartnerId], references: [id])
+  
+  orderItems     OrderItem[]
+
+  @@index([customerId])
+  @@index([deliveryPartnerId])
+  @@index([status])
+  @@map("orders")
+}
+
+model OrderItem {
+  id        String   @id @default(uuid())
+  quantity  Float
+  price     Float
+  subtotal  Float
+  createdAt DateTime @default(now())
+
+  // Relations
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  
+  cropId    String
+  crop      Crop     @relation(fields: [cropId], references: [id])
+
+  @@index([orderId])
+  @@index([cropId])
+  @@map("order_items")
+}
